@@ -1,0 +1,312 @@
+// AI Language Learning Assistant Database Schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               Int              @id @default(autoincrement())
+  email            String           @unique
+  passwordHash     String           @map("password_hash")
+  name             String
+  targetLanguage   String           @map("target_language")
+  proficiencyLevel ProficiencyLevel @map("proficiency_level")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  // Relations
+  subscription  UserSubscription?
+  progress      UserProgress[]
+  rewards       UserReward[]
+  streak        UserStreak?
+  vocabulary    UserVocabulary[]
+  conversations ConversationSession[]
+  voiceSessions VoiceSession[]
+
+  // Enhanced Lesson System Relations
+  createdLessons  Lesson[]               @relation("LessonCreator")
+  lessonPaths     UserLessonPath[]
+  learningGoals   LearningGoal[]
+  preferences     UserPreferences?
+  recommendations LessonRecommendation[]
+
+  @@map("users")
+}
+
+model UserSubscription {
+  id                   Int       @id @default(autoincrement())
+  userId               Int       @unique @map("user_id")
+  planType             PlanType  @default(FREE) @map("plan_type")
+  stripeSubscriptionId String?   @map("stripe_subscription_id")
+  status               String    @default("active")
+  currentPeriodStart   DateTime? @map("current_period_start")
+  currentPeriodEnd     DateTime? @map("current_period_end")
+  createdAt            DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_subscriptions")
+}
+
+model Lesson {
+  id                Int      @id @default(autoincrement())
+  title             String
+  description       String?
+  language          String   @default("English")
+  difficultyLevel   String // beginner, intermediate, advanced
+  category          String // grammar, vocabulary, conversation, etc.
+  type              String // manual, ai_generated, adaptive, personalized
+  estimatedDuration Int      @default(15) // in minutes
+  content           Json // Enhanced lesson content structure
+  metadata          Json? // Additional metadata
+  tags              String[] @default([])
+  prerequisites     Int[]    @default([]) // Array of lesson IDs
+
+  // Relationships
+  createdBy       Int?
+  creator         User?                  @relation("LessonCreator", fields: [createdBy], references: [id])
+  progress        UserProgress[]
+  lessonPaths     LessonPathItem[]
+  recommendations LessonRecommendation[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("lessons")
+}
+
+model UserProgress {
+  id                   Int       @id @default(autoincrement())
+  userId               Int       @map("user_id")
+  lessonId             Int       @map("lesson_id")
+  status               String    @default("not_started") // not_started, in_progress, completed, mastered
+  completionPercentage Int       @default(0)
+  score                Int? // 0-100
+  timeSpent            Int       @default(0) // in seconds
+  exerciseResults      Json      @default("[]") // Array of exercise results
+  startedAt            DateTime  @default(now())
+  completedAt          DateTime? @map("completed_at")
+  lastAccessedAt       DateTime  @default(now())
+  attempts             Int       @default(1)
+
+  // Legacy fields for compatibility
+  completed Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@map("user_progress")
+}
+
+model UserReward {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @map("user_id")
+  action      String
+  points      Int
+  description String?
+  earnedAt    DateTime @default(now()) @map("earned_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_rewards")
+}
+
+model RewardAction {
+  id          Int     @id @default(autoincrement())
+  action      String  @unique
+  points      Int
+  description String?
+
+  @@map("reward_actions")
+}
+
+model UserStreak {
+  id               Int       @id @default(autoincrement())
+  userId           Int       @unique @map("user_id")
+  currentStreak    Int       @default(0) @map("current_streak")
+  longestStreak    Int       @default(0) @map("longest_streak")
+  lastActivityDate DateTime? @map("last_activity_date") @db.Date
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_streaks")
+}
+
+model UserVocabulary {
+  id              Int       @id @default(autoincrement())
+  userId          Int       @map("user_id")
+  word            String
+  translation     String
+  difficultyScore Int       @default(0) @map("difficulty_score")
+  nextReviewDate  DateTime? @map("next_review_date")
+  timesReviewed   Int       @default(0) @map("times_reviewed")
+  timesCorrect    Int       @default(0) @map("times_correct")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, word])
+  @@map("user_vocabulary")
+}
+
+model ConversationSession {
+  id               Int      @id @default(autoincrement())
+  userId           Int      @map("user_id")
+  messages         Json // Array of {role, content, timestamp}
+  sessionDuration  Int?     @map("session_duration") // in seconds
+  correctionsCount Int      @default(0) @map("corrections_count")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("conversation_sessions")
+}
+
+model VoiceSession {
+  id                 Int      @id @default(autoincrement())
+  userId             Int      @map("user_id")
+  textPrompt         String   @map("text_prompt")
+  audioUrl           String?  @map("audio_url")
+  pronunciationScore Decimal? @map("pronunciation_score") @db.Decimal(3, 1)
+  feedback           String?
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("voice_sessions")
+}
+
+model LessonPath {
+  id                Int     @id @default(autoincrement())
+  name              String
+  description       String?
+  category          String
+  difficulty        String
+  isAdaptive        Boolean @default(false)
+  estimatedDuration Int // total duration in hours
+
+  // Relationships
+  lessons   LessonPathItem[]
+  userPaths UserLessonPath[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("lesson_paths")
+}
+
+model LessonPathItem {
+  id         Int     @id @default(autoincrement())
+  pathId     Int     @map("path_id")
+  lessonId   Int     @map("lesson_id")
+  orderIndex Int     @map("order_index")
+  isOptional Boolean @default(false) @map("is_optional")
+
+  // Relationships
+  path   LessonPath @relation(fields: [pathId], references: [id], onDelete: Cascade)
+  lesson Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([pathId, lessonId])
+  @@unique([pathId, orderIndex])
+  @@map("lesson_path_items")
+}
+
+model UserLessonPath {
+  id              Int       @id @default(autoincrement())
+  userId          Int       @map("user_id")
+  pathId          Int       @map("path_id")
+  currentLessonId Int?      @map("current_lesson_id")
+  progress        Int       @default(0) // percentage
+  startedAt       DateTime  @default(now()) @map("started_at")
+  completedAt     DateTime? @map("completed_at")
+
+  // Relationships
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  path LessonPath @relation(fields: [pathId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, pathId])
+  @@map("user_lesson_paths")
+}
+
+model LearningGoal {
+  id          Int       @id @default(autoincrement())
+  userId      Int       @map("user_id")
+  title       String
+  description String?
+  category    String
+  targetDate  DateTime? @map("target_date")
+  isCompleted Boolean   @default(false) @map("is_completed")
+  progress    Int       @default(0) // percentage
+
+  // Relationships
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("learning_goals")
+}
+
+model UserPreferences {
+  id                Int      @id @default(autoincrement())
+  userId            Int      @unique @map("user_id")
+  learningStyle     String   @default("mixed") @map("learning_style") // visual, auditory, kinesthetic, mixed
+  preferredDuration Int      @default(15) @map("preferred_duration") // minutes
+  interests         String[] @default([])
+  weakAreas         String[] @default([]) @map("weak_areas")
+  strongAreas       String[] @default([]) @map("strong_areas")
+  dailyGoal         Int      @default(30) @map("daily_goal") // minutes per day
+  reminderTime      String?  @map("reminder_time") // HH:MM format
+
+  // Relationships
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("user_preferences")
+}
+
+model LessonRecommendation {
+  id          Int     @id @default(autoincrement())
+  userId      Int     @map("user_id")
+  lessonId    Int?    @map("lesson_id") // null for AI-generated recommendations
+  title       String
+  category    String
+  difficulty  String
+  priority    String // high, medium, low
+  reason      String
+  confidence  Float // 0.0 to 1.0
+  isGenerated Boolean @default(false) @map("is_generated") // true for AI-generated
+  isViewed    Boolean @default(false) @map("is_viewed")
+  isAccepted  Boolean @default(false) @map("is_accepted")
+
+  // Relationships
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson? @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime  @default(now()) @map("created_at")
+  expiresAt DateTime? @map("expires_at") // recommendations can expire
+
+  @@map("lesson_recommendations")
+}
+
+enum ProficiencyLevel {
+  Beginner
+  Intermediate
+  Advanced
+}
+
+enum PlanType {
+  FREE
+  PLUS
+  PRO
+}

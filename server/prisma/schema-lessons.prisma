@@ -1,0 +1,173 @@
+// Enhanced Lesson System Schema
+// Add these models to your main schema.prisma file
+
+model Lesson {
+  id                Int      @id @default(autoincrement())
+  title             String
+  description       String?
+  language          String   @default("English")
+  difficultyLevel   String   // beginner, intermediate, advanced
+  category          String   // grammar, vocabulary, conversation, etc.
+  type              String   // manual, ai_generated, adaptive, personalized
+  estimatedDuration Int      // in minutes
+  content           Json     // Lesson content structure
+  metadata          Json?    // Additional metadata
+  tags              String[] @default([])
+  prerequisites     Int[]    @default([]) // Array of lesson IDs
+  
+  // Relationships
+  createdBy         Int?
+  creator           User?    @relation("LessonCreator", fields: [createdBy], references: [id])
+  userProgress      UserProgress[]
+  lessonPaths       LessonPathItem[]
+  
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  @@map("lessons")
+}
+
+model UserProgress {
+  id                   Int      @id @default(autoincrement())
+  userId               Int
+  lessonId             Int
+  status               String   @default("not_started") // not_started, in_progress, completed, mastered
+  completionPercentage Int      @default(0)
+  score                Int?     // 0-100
+  timeSpent            Int      @default(0) // in seconds
+  exerciseResults      Json     @default("[]") // Array of exercise results
+  startedAt            DateTime @default(now())
+  completedAt          DateTime?
+  lastAccessedAt       DateTime @default(now())
+  attempts             Int      @default(1)
+  
+  // Relationships
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson               Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, lessonId])
+  @@map("user_progress")
+}
+
+model LessonPath {
+  id                Int      @id @default(autoincrement())
+  name              String
+  description       String?
+  category          String
+  difficulty        String
+  isAdaptive        Boolean  @default(false)
+  estimatedDuration Int      // total duration in hours
+  
+  // Relationships
+  lessons           LessonPathItem[]
+  userPaths         UserLessonPath[]
+  
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  @@map("lesson_paths")
+}
+
+model LessonPathItem {
+  id           Int      @id @default(autoincrement())
+  pathId       Int
+  lessonId     Int
+  orderIndex   Int
+  isOptional   Boolean  @default(false)
+  
+  // Relationships
+  path         LessonPath @relation(fields: [pathId], references: [id], onDelete: Cascade)
+  lesson       Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  
+  @@unique([pathId, lessonId])
+  @@unique([pathId, orderIndex])
+  @@map("lesson_path_items")
+}
+
+model UserLessonPath {
+  id              Int      @id @default(autoincrement())
+  userId          Int
+  pathId          Int
+  currentLessonId Int?
+  progress        Int      @default(0) // percentage
+  startedAt       DateTime @default(now())
+  completedAt     DateTime?
+  
+  // Relationships
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  path            LessonPath @relation(fields: [pathId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, pathId])
+  @@map("user_lesson_paths")
+}
+
+model LearningGoal {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  title       String
+  description String?
+  category    String
+  targetDate  DateTime?
+  isCompleted Boolean  @default(false)
+  progress    Int      @default(0) // percentage
+  
+  // Relationships
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@map("learning_goals")
+}
+
+model UserPreferences {
+  id                Int      @id @default(autoincrement())
+  userId            Int      @unique
+  learningStyle     String   @default("mixed") // visual, auditory, kinesthetic, mixed
+  preferredDuration Int      @default(15) // minutes
+  interests         String[] @default([])
+  weakAreas         String[] @default([])
+  strongAreas       String[] @default([])
+  dailyGoal         Int      @default(30) // minutes per day
+  reminderTime      String?  // HH:MM format
+  
+  // Relationships
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  @@map("user_preferences")
+}
+
+model LessonRecommendation {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  lessonId    Int?     // null for AI-generated recommendations
+  title       String
+  category    String
+  difficulty  String
+  priority    String   // high, medium, low
+  reason      String
+  confidence  Float    // 0.0 to 1.0
+  isGenerated Boolean  @default(false) // true for AI-generated
+  isViewed    Boolean  @default(false)
+  isAccepted  Boolean  @default(false)
+  
+  // Relationships
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson      Lesson?  @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime? // recommendations can expire
+  
+  @@map("lesson_recommendations")
+}
+
+// Add these relations to existing User model:
+// lessonProgress     UserProgress[]
+// createdLessons     Lesson[] @relation("LessonCreator")
+// lessonPaths        UserLessonPath[]
+// learningGoals      LearningGoal[]
+// preferences        UserPreferences?
+// recommendations    LessonRecommendation[]

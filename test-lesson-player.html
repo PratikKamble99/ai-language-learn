@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Lesson Player</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .success { color: green; }
+        .error { color: red; }
+        .info { color: blue; }
+        button { padding: 10px 15px; margin: 5px; cursor: pointer; }
+        pre { background: #f5f5f5; padding: 10px; border-radius: 3px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>🎓 Lesson Player Test</h1>
+    
+    <div class="test-section">
+        <h2>📊 Server Status</h2>
+        <button onclick="testServerHealth()">Test Server Health</button>
+        <div id="server-status"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>📚 Available Lessons</h2>
+        <p class="info">Note: This will fail due to authentication, but shows the API structure</p>
+        <button onclick="testLessonsAPI()">Test Lessons API</button>
+        <div id="lessons-status"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>🎯 Lesson Content</h2>
+        <p class="info">Test our comprehensive lesson (ID: 2)</p>
+        <button onclick="testLessonContent()">Test Lesson Content API</button>
+        <div id="lesson-content-status"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>🚀 Frontend Access</h2>
+        <p>Frontend is running at: <a href="http://localhost:3001" target="_blank">http://localhost:3001</a></p>
+        <p>To test the lesson player:</p>
+        <ol>
+            <li>Go to <a href="http://localhost:3001" target="_blank">http://localhost:3001</a></li>
+            <li>Register/Login with any credentials</li>
+            <li>Navigate to lessons</li>
+            <li>Click on "Restaurant English" lesson</li>
+            <li>Test the interactive lesson player</li>
+        </ol>
+    </div>
+
+    <script>
+        async function testServerHealth() {
+            const statusDiv = document.getElementById('server-status');
+            try {
+                const response = await fetch('http://localhost:4000/api/health');
+                const data = await response.json();
+                statusDiv.innerHTML = `<div class="success">✅ Server is healthy!</div><pre>${JSON.stringify(data, null, 2)}</pre>`;
+            } catch (error) {
+                statusDiv.innerHTML = `<div class="error">❌ Server error: ${error.message}</div>`;
+            }
+        }
+
+        async function testLessonsAPI() {
+            const statusDiv = document.getElementById('lessons-status');
+            try {
+                const response = await fetch('http://localhost:4000/api/lessons');
+                const data = await response.json();
+                if (response.status === 401) {
+                    statusDiv.innerHTML = `<div class="info">ℹ️ Expected auth error (this is correct behavior)</div><pre>${JSON.stringify(data, null, 2)}</pre>`;
+                } else {
+                    statusDiv.innerHTML = `<div class="success">✅ Lessons API response:</div><pre>${JSON.stringify(data, null, 2)}</pre>`;
+                }
+            } catch (error) {
+                statusDiv.innerHTML = `<div class="error">❌ API error: ${error.message}</div>`;
+            }
+        }
+
+        async function testLessonContent() {
+            const statusDiv = document.getElementById('lesson-content-status');
+            try {
+                const response = await fetch('http://localhost:4000/api/lessons/2/content');
+                const data = await response.json();
+                if (response.status === 401) {
+                    statusDiv.innerHTML = `<div class="info">ℹ️ Expected auth error (this is correct behavior)</div><pre>${JSON.stringify(data, null, 2)}</pre>`;
+                } else {
+                    statusDiv.innerHTML = `<div class="success">✅ Lesson content API response:</div><pre>${JSON.stringify(data, null, 2)}</pre>`;
+                }
+            } catch (error) {
+                statusDiv.innerHTML = `<div class="error">❌ API error: ${error.message}</div>`;
+            }
+        }
+
+        // Auto-test on load
+        window.onload = function() {
+            testServerHealth();
+        };
+    </script>
+</body>
+</html>
